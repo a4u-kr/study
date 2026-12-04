@@ -377,7 +377,7 @@
     var r = session.last;
     var h = '<header class="top"><span></span><span class="who">' + esc(session.title) + ' · ' + (session.i + 1) + ' / ' + session.ids.length + '</span><span></span></header>' +
       warnings() + '<main class="card solve">' +
-      (r.correct ? '<p class="ok">⭕ 맞았어요!</p>' : '<p class="no">❌ 틀렸어요</p>') +
+      (r.correct ? '<div class="spark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><p class="ok">⭕ 맞았어요!</p>' : '<p class="no">❌ 틀렸어요</p>') + // 별 반짝임은 꾸밈(12/4 디자인 ④)
       '<p class="question small">' + mathHtml(p.text) + '</p>' + figureHtml(p);
     if (!r.correct) {
       h += '<p>내 답: <b>' + mathHtml(p.form === '객관식' ? choiceText(p, Number(r.input)) : r.input + unitOf(p)) + '</b></p>';
