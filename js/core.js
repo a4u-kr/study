@@ -61,6 +61,49 @@
     return { num: m[1], unit: m[2] };
   };
 
+  /* ---------- 화면 글 나누기 (12/4 대표님 결정: 문자는 교과서처럼 기울여 보이기) ----------
+   * 문제 글을 조각 [종류, 글] 목록으로 나눈다. 데이터·채점은 바꾸지 않고 화면에 그릴 때만 쓴다.
+   *   't' 보통 글: 빼기 '-'는 '−'(U+2212)로 바꾼다
+   *   'v' 문자(기울임): x, y, a, b, c, n 과 그 곱(ax, xy …), 자연수 N
+   *   's' 위첨자 문자(기울임): 2ᵃ의 ᵃ → 'a'
+   *   'u' 아직 정하지 않은 영문(똑바로). 시험이 데이터에 없음을 확인한다 → 새 출제 때 여기서 정한다
+   * 똑바로 두는 것: 단위(m, cm, km, L …), 점·도형 이름(A, B, ABC …)
+   */
+  var MATH_VARS = /^[abcnxy]+$/;
+  var MATH_UNITS = ['mL', 'kg', 'cm', 'km', 'm', 'L', 'g']; // 긴 것 먼저(xcm 은 x + cm)
+  var MATH_SUP = { 'ᵃ': 'a', 'ᵇ': 'b', 'ᶜ': 'c' };
+  function isUnit(w) {
+    for (var k = 0; k < MATH_UNITS.length; k++) { if (MATH_UNITS[k] === w) { return true; } }
+    return false;
+  }
+  Core.mathTokens = function (s) {
+    s = String(s == null ? '' : s);
+    var out = [], re = /[A-Za-z]+|[ᵃᵇᶜ]/g, last = 0, m, w, k, u;
+    function put(kind, t) {
+      if (!t) { return; }
+      if (kind === 't') { t = t.replace(/-/g, '−'); }
+      if (out.length && out[out.length - 1][0] === kind && kind === 't') { out[out.length - 1][1] += t; } else { out.push([kind, t]); }
+    }
+    while ((m = re.exec(s))) {
+      put('t', s.slice(last, m.index));
+      w = m[0];
+      last = m.index + w.length;
+      if (MATH_SUP[w]) { put('s', MATH_SUP[w]); continue; }
+      if (isUnit(w)) { put('t', w); continue; }
+      if (MATH_VARS.test(w) || w === 'N') { put('v', w); continue; }
+      if (/^[A-Z]+$/.test(w)) { put('t', w); continue; }   // 점·도형 이름
+      u = '';
+      for (k = 0; k < MATH_UNITS.length; k++) {
+        var unit = MATH_UNITS[k];
+        if (w.length > unit.length && w.slice(w.length - unit.length) === unit && MATH_VARS.test(w.slice(0, w.length - unit.length))) { u = unit; break; }
+      }
+      if (u) { put('v', w.slice(0, w.length - u.length)); put('t', u); continue; } // ycm → y + cm
+      put('u', w);
+    }
+    put('t', s.slice(last));
+    return out;
+  };
+
   // "-3/4" → {n:-3, d:4, written:"-3/4"} (부호는 분자로 모은다)
   Core.parseFraction = function (s) {
     var m = /^([+-]?)(\d+)(?:\/([+-]?)(\d+))?$/.exec(s);

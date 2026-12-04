@@ -329,8 +329,8 @@
       s += '<path class="fg-arrow" d="M' + r1(px(0)) + ' ' + r1(yEnd - 6) + ' l-5 9 l10 0 z"/>';
     } else { line(px(ax), T, px(ax), T + H, 'fg-frame'); }
     if (f.named) { place([[vw - 4 - textWidth(f.xName, 15), vh - 8]], f.xName, 15, 'fg-name'); }
-    else { place([[xEnd + 8, py(ay) + 18]], f.xName, 15, 'fg-name'); }
-    place([[px(ax) + 12, f.named ? 16 : yEnd + 4], [px(ax) - 12 - textWidth(f.yName, 15), f.named ? 16 : yEnd + 4]], f.yName, 15, 'fg-name');
+    else { place([[xEnd + 8, py(ay) + 18]], f.xName, 15, 'fg-name fg-var'); }
+    place([[px(ax) + 12, f.named ? 16 : yEnd + 4], [px(ax) - 12 - textWidth(f.yName, 15), f.named ? 16 : yEnd + 4]], f.yName, 15, f.named ? 'fg-name' : 'fg-name fg-var');
 
     function poly(pts, n) {
       var d = [];

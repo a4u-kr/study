@@ -28,7 +28,19 @@
     return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
-  function nl2br(s) { return esc(s).replace(/\n/g, '<br>'); }
+  // 문제 글·보기·해설·답: 문자는 기울이고 빼기는 '−'로(화면에서만, Core.mathTokens). 조각마다 따로 esc 한다.
+  function mathHtml(s) {
+    var t = Core.mathTokens(s), h = '';
+    for (var k = 0; k < t.length; k++) {
+      var x = esc(t[k][1]).replace(/\n/g, '<br>');
+      if (t[k][0] === 'v') { h += '<span class="var">' + x + '</span>'; }
+      else if (t[k][0] === 's') { h += '<sup class="var">' + x + '</sup>'; }
+      else { h += x; }
+    }
+    return h;
+  }
+  // 숫자 입력 칸: 빼기만 '−'로 보인다(입력값과 채점은 '-' 그대로)
+  function inputHtml(s) { return esc(s).replace(/-/g, '−'); }
   function today() { return Core.ymd(new Date()); }
   function learner() { return state.learners[state.current]; }
   function nameOf(slot) {
@@ -310,17 +322,17 @@
     var h = '<header class="top"><button class="ghost" data-act="quit">그만하기</button>' +
       '<span class="who">' + esc(session.title) + ' · ' + (session.i + 1) + ' / ' + session.ids.length + '</span><span></span></header>' +
       warnings() + '<main class="card solve"><p class="level">난이도 ' + esc(p.level) + '</p>' +
-      '<p class="question">' + nl2br(p.text) + '</p>' + figureHtml(p);
+      '<p class="question">' + mathHtml(p.text) + '</p>' + figureHtml(p);
     if (p.form === '객관식') {
       for (var n = 1; n <= 4; n++) {
         h += '<button class="choice' + (session.pick === n ? ' picked' : '') + '" data-act="pick-choice" data-n="' + n + '">' +
-          esc(choiceText(p, n)) + '</button>';
+          mathHtml(choiceText(p, n)) + '</button>';
       }
     } else if (p.form === '단답') {
       h += '<label class="field">답<input id="textAnswer" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="40" value="' +
         esc(session.input) + '" data-autofocus></label>';
     } else {
-      h += '<div class="answer-box"><span id="answerShow" class="answer-show">' + (session.input ? esc(session.input) : '&nbsp;') + '</span>' +
+      h += '<div class="answer-box"><span id="answerShow" class="answer-show">' + (session.input ? inputHtml(session.input) : '&nbsp;') + '</span>' +
         (unitOf(p) ? '<span class="unit-label">' + esc(unitOf(p)) + '</span>' : '') + '</div>' +
         '<div class="pad">';
       var keys = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '-', '0', '/'];
@@ -366,11 +378,11 @@
     var h = '<header class="top"><span></span><span class="who">' + esc(session.title) + ' · ' + (session.i + 1) + ' / ' + session.ids.length + '</span><span></span></header>' +
       warnings() + '<main class="card solve">' +
       (r.correct ? '<p class="ok">⭕ 맞았어요!</p>' : '<p class="no">❌ 틀렸어요</p>') +
-      '<p class="question small">' + nl2br(p.text) + '</p>' + figureHtml(p);
+      '<p class="question small">' + mathHtml(p.text) + '</p>' + figureHtml(p);
     if (!r.correct) {
-      h += '<p>내 답: <b>' + esc(p.form === '객관식' ? choiceText(p, Number(r.input)) : r.input + unitOf(p)) + '</b></p>';
+      h += '<p>내 답: <b>' + mathHtml(p.form === '객관식' ? choiceText(p, Number(r.input)) : r.input + unitOf(p)) + '</b></p>';
     }
-    h += '<p>정답: <b>' + esc(answerText(p)) + '</b></p><div class="explain">' + nl2br(p.explain) + '</div>';
+    h += '<p>정답: <b>' + mathHtml(answerText(p)) + '</b></p><div class="explain">' + mathHtml(p.explain) + '</div>';
     // 실제로 저장된(최종) 복습 일정으로 안내한다
     var rv = state.learners[session.slot].review[p.id];
     if (rv && rv.step === 'done' && r.before && r.before.step !== 'done') {
@@ -392,7 +404,7 @@
       '<p class="big-text">' + n + '문제 중 <b>' + right + '</b>문제 맞혔어요</p><p>걸린 시간: ' + fmtTime(sec) + '</p>';
     if (wrong.length) {
       h += '<h2>다시 볼 문제</h2><ul class="wrong">';
-      for (k = 0; k < wrong.length; k++) { h += '<li>' + esc(byId[wrong[k]].text) + '</li>'; }
+      for (k = 0; k < wrong.length; k++) { h += '<li>' + mathHtml(byId[wrong[k]].text) + '</li>'; }
       h += '</ul><p>틀린 문제는 내일부터 복습에 나와요.</p>';
     }
     return h + '<button class="big primary" data-act="home">홈으로</button></main>';
@@ -739,7 +751,7 @@
     else if (session.input.length < 12) { session.input += k; }
     ui.msg = '';
     var el = document.getElementById('answerShow');
-    if (el) { el.innerHTML = session.input ? esc(session.input) : '&nbsp;'; }
+    if (el) { el.innerHTML = session.input ? inputHtml(session.input) : '&nbsp;'; }
     var retry = app.querySelector('.retry');
     if (retry) { retry.parentNode.removeChild(retry); }
   }

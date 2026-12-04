@@ -94,6 +94,9 @@ button { font-family: inherit; cursor: pointer; }
 
 .ok { font-size: 30px; font-weight: 800; color: #1e8449; margin: 0 0 8px; }
 .no { font-size: 30px; font-weight: 800; color: #c0392b; margin: 0 0 8px; }
+/* 문자(x, y …)는 교과서처럼 기울인 세리프로: 곱하기 ×와 헷갈리지 않게 (12/4) */
+.var { font-family: "Times New Roman", Times, Georgia, serif; font-style: italic; font-size: 1.08em; padding-right: .04em; }
+sup.var { font-size: .7em; padding-right: 0; }
 .explain { background: #f7f9fb; border-left: 4px solid #2f6fb3; padding: 10px 12px; border-radius: 8px; margin: 10px 0; }
 .review-note { color: #6c4f00; }
 .wrong li { margin-bottom: 6px; }
@@ -109,7 +112,8 @@ button { font-family: inherit; cursor: pointer; }
 .fg-arrow { fill: #2b3643; }
 .fg-num { font-size: 13px; fill: #3d4b5a; stroke: #fff; stroke-width: 3px; paint-order: stroke; }
 .fg-name { font-size: 15px; font-weight: 600; fill: #2b3643; }
-.fg-lab { font-size: 17px; font-weight: 700; fill: #1c2733; }
+.fg-var { font-family: "Times New Roman", Times, Georgia, serif; font-style: italic; }
+.fg-lab {font-size: 17px; font-weight: 700; fill: #1c2733; }
 .fg-dot { fill: #c0392b; }
 .fg-line { fill: none; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
 .fg-c0 { stroke: #2f6fb3; } .fg-c1 { stroke: #c0392b; } .fg-c2 { stroke: #1e7d46; } .fg-c3 { stroke: #7a4bb0; }
