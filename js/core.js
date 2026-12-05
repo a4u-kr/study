@@ -69,7 +69,7 @@
    *   'u' 아직 정하지 않은 영문(똑바로). 시험이 데이터에 없음을 확인한다 → 새 출제 때 여기서 정한다
    * 똑바로 두는 것: 단위(m, cm, km, L …), 점·도형 이름(A, B, ABC …)
    */
-  var MATH_VARS = /^[abcnxy]+$/;
+  var MATH_VARS = /^[abclnxy]+$/;
   var MATH_UNITS = ['mL', 'kg', 'cm', 'km', 'm', 'L', 'g']; // 긴 것 먼저(xcm 은 x + cm)
   var MATH_SUP = { 'ᵃ': 'a', 'ᵇ': 'b', 'ᶜ': 'c' };
   function isUnit(w) {
