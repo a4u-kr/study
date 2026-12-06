@@ -322,7 +322,7 @@
     var h = '<header class="top"><button class="ghost" data-act="quit">그만하기</button>' +
       '<span class="who">' + esc(session.title) + ' · ' + (session.i + 1) + ' / ' + session.ids.length + '</span><span></span></header>' +
       warnings() + '<main class="card solve"><p class="level">난이도 ' + esc(p.level) + '</p>' +
-      '<p class="question">' + mathHtml(p.text) + '</p>' + figureHtml(p);
+      '<p class="question">' + mathHtml(Core.stepLines(p.text)) + '</p>' + figureHtml(p);
     if (p.form === '객관식') {
       for (var n = 1; n <= 4; n++) {
         h += '<button class="choice' + (session.pick === n ? ' picked' : '') + '" data-act="pick-choice" data-n="' + n + '">' +
@@ -378,7 +378,7 @@
     var h = '<header class="top"><span></span><span class="who">' + esc(session.title) + ' · ' + (session.i + 1) + ' / ' + session.ids.length + '</span><span></span></header>' +
       warnings() + '<main class="card solve">' +
       (r.correct ? '<div class="spark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><p class="ok">⭕ 맞았어요!</p>' : '<p class="no">❌ 틀렸어요</p>') + // 별 반짝임은 꾸밈(12/4 디자인 ④)
-      '<p class="question small">' + mathHtml(p.text) + '</p>' + figureHtml(p);
+      '<p class="question small">' + mathHtml(Core.stepLines(p.text)) + '</p>' + figureHtml(p);
     if (!r.correct) {
       h += '<p>내 답: <b>' + mathHtml(p.form === '객관식' ? choiceText(p, Number(r.input)) : r.input + unitOf(p)) + '</b></p>';
     }

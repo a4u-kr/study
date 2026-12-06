@@ -104,6 +104,19 @@
     return out;
   };
 
+  /* 문제 글의 단계 표시(ㄱ. ㄴ. ㄷ. …)를 한 줄씩 (12/5 대표님 승인)
+   * "ㄱ~ㅎ + 마침표 + 빈칸"이 한 글에 둘 이상 있을 때만, 표시 앞의 빈칸을 줄바꿈('\n')으로 바꾼다.
+   * 화면에서만 쓴다(데이터·채점은 그대로). 맨 앞의 표시 앞에는 줄바꿈을 넣지 않는다(글 앞 빈칸도 그대로).
+   * 셀 때 표시 뒤 빈칸은 있는지만 본다(lookahead) — "ㄱ. ㄴ. 나"의 두 표시를 모두 세도록 (리뷰 07)
+   */
+  var STEP_MARK = /(^|\s)[ㄱ-ㅎ]\.(?=\s)/g;
+  Core.stepLines = function (s) {
+    s = String(s == null ? '' : s);
+    var m = s.match(STEP_MARK);
+    if (!m || m.length < 2) { return s; }
+    return s.replace(/(\S)\s+(?=[ㄱ-ㅎ]\.\s)/g, '$1\n');
+  };
+
   // "-3/4" → {n:-3, d:4, written:"-3/4"} (부호는 분자로 모은다)
   Core.parseFraction = function (s) {
     var m = /^([+-]?)(\d+)(?:\/([+-]?)(\d+))?$/.exec(s);
