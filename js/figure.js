@@ -12,6 +12,21 @@
  *   반비례는 짧은 가지만 빼고, 남는 가지가 없으면 오류.
  * 눈금 간격은 0.01 이상 소수 둘째 자리까지(1/3은 안 됨), 범위의 네 끝은 눈금 간격의 배수.
  * 수: 정수, 소수, 분수(3/2), 크기 0.001~10000(0은 됨), 정수 5자리·소수 3자리까지. 꺾은선은 점 20개까지. 점·선분·꺾은선은 범위 안에 있어야 한다. 틀린 글이면 그리지 않고 오류를 알린다.
+ *
+ * 축 없는 평면 도형(12/7, 그림 기능 ①): 맨 앞을 범위 대신 '도형'으로 쓴다. 예) 도형 0 6 0 4; 점 A 0 0; 점 B 6 0; 점 C 2 4; 꺾은선 0 0 6 0 2 4 0 0; 길이 A B 6cm
+ *   도형 x최소 x최대 y최소 y최대      (반드시 맨 앞. 눈금·격자·축·테두리는 그리지 않고, 두 방향 배율은 같다. 좌표대로 정확히 그린다)
+ *   점 이름 x y / 선분 x1 y1 x2 y2 / 꺾은선 x1 y1 …  (좌표평면과 같은 형식. 점 이름은 서로 달라야 한다)
+ *   길이 점이름1 점이름2 글자          (두 점이 선분이나 꺾은선의 한 토막 위에 함께 있어야 한다(변 전체 또는 일부). 글자는 바깥쪽에 쓴다. 띄어쓰기는 _)
+ *   눈금·축·반비례와 선분·꺾은선의 이름(이름=)은 도형에서 쓰지 않는다. 이름이나 길이 글자가 헷갈리지 않는 자리를 못 찾으면 겹침으로 센다.
+ *   끝없는 직선·평행 표시(12/8, 그림 기능 ③).
+ *   직선 x1 y1 x2 y2 이름=l            (두 점(범위 안)을 지나고 그림 틀 끝까지. 이름은 l 또는 n만, 없어도 됨. 좌표평면의 '직선 a b'와 다름)
+ *   평행 l n                           (이름 붙은 두 직선에 같은 방향 화살표 >. 방향이 0.1° 넘게 다르거나 같은 직선이면 오류. 한 번만)
+ *   각 표시는 꼭짓점을 지나지 않는 선(맞은편 변 등)과 다른 꼭짓점의 표시에 닿지 않게 줄이고, 하한까지 줄여도 닿으면 오류.
+ *   각 표시(12/7, 그림 기능 ②). 가운데 점이 꼭짓점이고, 꼭짓점에서 앞뒤 두 점까지의 변이 그려져 있어야 한다. 각은 5°~175°.
+ *   각 B A C 글자                      (호와 글자. 글자가 '50°'처럼 수와 °이면 그림의 각과 1° 안에서 맞아야 한다. 수만 쓰면 오류. x 등 문자도 됨)
+ *   직각 B A C                         (작은 네모. 그림의 각이 90°에서 1° 안이어야 한다)
+ *   같은각 B A C 1                     (호 1~3줄, 글자 없음)
+ *   호 반지름은 보통 20, 40°보다 작은 각은 키우고(최대 50) 짧은 변의 0.6배를 넘지 않는다. 반지름 12·호 길이 6·직각 네모 8보다 작아지면 오류.
  */
 (function (root) {
   'use strict';
@@ -23,6 +38,23 @@
   var MIN_LEN = 15;      // 선에서 가장 먼 두 점의 화면 거리 하한(여백을 제외한 실제 그리기 영역 기준)
   var MAX_POINTS = 20;   // 꺾은선의 꼭짓점 수
   var MAX_ABS = 10000;   // 이보다 큰 좌표는 눈금 계산이 부정확해질 수 있어 받지 않는다
+  // 각 표시(그림 기능 ②, 12/7). 화면 단위(그리기 영역 가로 최대 300 기준)
+  var ANGLE_TOL = 1;     // 적은 각도와 그림의 각이 이만큼(°)까지 달라도 된다(12/7 결정)
+  var ARC_R = 20;        // 보통 각의 호 반지름. 40°보다 작은 각은 키운다(최대 50)
+  var ARC_GAP = 4;       // 같은각 표시의 호 사이 간격
+  var MIN_ARC_R = 12;    // 호 반지름 하한
+  var MIN_ARC_LEN = 6;   // 호 길이 하한
+  var MARK_SQ = 12;      // 직각 표시 네모 한 변
+  var MIN_SQ = 8;        // 직각 표시 하한
+  var ARC_SEP = 8;       // 같은 꼭짓점에서 포개지는 두 표시 사이 간격(안쪽 각에 글자가 없을 때)
+  var ARC_SEP_TEXT = 6;  // 안쪽 각에 글자가 있을 때: 그 글자가 차지하는 깊이(textDepth)에 더하는 여유
+  var MARK_APART = 3;    // 서로 다른 꼭짓점의 표시(선 굵기 1.6) 가운데선 사이 최소 거리
+  var WALK_CLEAR = 1;    // 호에서 각 글자까지 가는 길과 다른 선 사이: 그 선 굵기의 절반에 더하는 여유
+  var LINE_APART = 3.5;  // 각 표시와 꼭짓점을 지나지 않는 선(굵기 2.6) 가운데선 사이 최소 거리(빈틈 약 1.4)
+  // 끝없는 직선·평행 표시(그림 기능 ③, 12/8)
+  var PAR_TOL = 0.1;     // 평행 표시한 두 직선의 방향이 이만큼(°)까지 달라도 된다(좌표대로 그리므로 작게)
+  var CHEV = 4;          // 평행 화살표(>) 반 길이·반 너비
+  var CHEV_APART = 4;    // 평행 화살표와 다른 선·점 사이 최소 거리
 
   function num(s) {
     var m = /^(-?\d{1,5}(?:\.\d{1,3})?)(?:\/(\d{1,4}))?$/.exec(String(s));
@@ -64,13 +96,48 @@
         if (!label || label.length > MAX_NAME) { return fail('이름이 비었거나 너무 길어요: ' + parts[i]); }
         if (cmd !== '선분' && cmd !== '꺾은선' && cmd !== '직선' && cmd !== '반비례') { return fail('이름을 붙일 수 없는 명령: ' + cmd); }
       }
-      if (!hasRange && cmd !== '범위') { return fail('범위를 맨 앞에 써야 해요.'); }
+      if (!hasRange && cmd !== '범위' && cmd !== '도형') { return fail('범위를 맨 앞에 써야 해요.'); }
       var v;
-      if (cmd === '범위') {
-        if (hasRange) { return fail('범위는 한 번만 써요.'); }
+      if (cmd === '범위' || cmd === '도형') {
+        if (hasRange) { return fail(cmd === '범위' ? '범위는 한 번만 써요.' : '도형은 맨 앞에 한 번만 써요.'); }
         v = a.length === 4 ? nums(a) : null;
-        if (!v || v[0] >= v[1] || v[2] >= v[3]) { return fail('범위가 이상해요.'); }
+        if (!v || v[0] >= v[1] || v[2] >= v[3]) { return fail(cmd + '가 이상해요.'); }
         f.x0 = v[0]; f.x1 = v[1]; f.y0 = v[2]; f.y1 = v[3]; hasRange = true;
+        if (cmd === '도형') { f.shape = true; f.lengths = []; f.angles = []; }
+      } else if (f.shape && (cmd === '눈금' || cmd === '축' || cmd === '반비례' || (label && cmd !== '직선'))) {
+        return fail('도형 그림에서는 쓸 수 없어요: ' + parts[i]);
+      } else if (f.shape && cmd === '직선') {
+        // 끝없는 직선(그림 기능 ③): 두 점을 지나고 그림 틀 끝까지 긋는다. 이름은 l 또는 n(m은 단위 미터와 헷갈려 쓰지 않음, 12/7 결정)
+        v = a.length === 4 ? nums(a) : null;
+        if (!v || (v[0] === v[2] && v[1] === v[3])) { return fail('직선은 서로 다른 두 점의 좌표 넷이에요: ' + parts[i]); }
+        if (!inside(f, v[0], v[1]) || !inside(f, v[2], v[3])) { return fail('직선이 지나는 두 점이 범위 밖이에요: ' + parts[i]); }
+        if (label && label !== 'l' && label !== 'n') { return fail('직선 이름은 l 또는 n이에요: ' + parts[i]); }
+        f.items.push({ type: '직선', through: [[v[0], v[1]], [v[2], v[3]]], pts: clipThrough(f, [v[0], v[1]], [v[2], v[3]]), label: label });
+      } else if (f.shape && cmd === '평행') {
+        // 평행 l n : 이름 붙은 두 직선에 같은 방향 화살표(>)를 그린다. 실제로 평행인지는 shapeCheck가 본다
+        if (a.length !== 2 || a[0] === a[1] || !/^[ln]$/.test(a[0]) || !/^[ln]$/.test(a[1])) { return fail('평행은 두 직선 이름 l, n으로 써요: ' + parts[i]); }
+        if (f.parallel) { return fail('평행은 한 번만 써요: ' + parts[i]); }
+        f.parallel = { names: [a[0], a[1]], src: parts[i] };
+      } else if (f.shape && cmd === '길이') {
+        // 점 이름은 점 명령과 같게 밑줄을 띄어쓰기로 바꿔서 찾는다(코드리뷰 20261207_07)
+        var ln0 = a.length === 3 ? a[0].replace(/_/g, ' ') : '', ln1 = a.length === 3 ? a[1].replace(/_/g, ' ') : '';
+        if (a.length !== 3 || ln0 === ln1 || !a[2] || a[2].length > MAX_NAME) { return fail('길이가 이상해요: ' + parts[i]); }
+        f.lengths.push({ from: ln0, to: ln1, text: a[2].replace(/_/g, ' '), src: parts[i] });
+      } else if (f.shape && (cmd === '각' || cmd === '직각' || cmd === '같은각')) {
+        // 각 B A C 50° / 직각 B A C / 같은각 B A C 1 : 꼭짓점은 가운데 점 A, 두 변은 A에서 B·C 쪽(그림 기능 ②)
+        var an = a.length >= 3 ? [a[0].replace(/_/g, ' '), a[1].replace(/_/g, ' '), a[2].replace(/_/g, ' ')] : null;
+        var extra = cmd === '직각' ? 3 : 4;
+        if (!an || a.length !== extra || an[0] === an[1] || an[2] === an[1] || an[0] === an[2]) { return fail(cmd + '이 이상해요: ' + parts[i]); }
+        var ag = { kind: cmd, names: an, text: '', n: 1, src: parts[i] };
+        if (cmd === '각') {
+          ag.text = a[3].replace(/_/g, ' ');
+          if (ag.text.length > MAX_NAME) { return fail('각 글자가 너무 길어요: ' + parts[i]); }
+          if (/^\d+(\.\d+)?$/.test(ag.text)) { return fail('각도에는 °를 붙여요: ' + parts[i]); }
+        } else if (cmd === '같은각') {
+          if (!/^[123]$/.test(a[3])) { return fail('같은각 표시는 1, 2, 3줄이에요: ' + parts[i]); }
+          ag.n = Number(a[3]);
+        }
+        f.angles.push(ag);
       } else if (cmd === '눈금') {
         v = a.length === 2 ? nums(a) : null;
         if (!v || !okStep(v[0]) || !okStep(v[1])) { return fail('눈금 간격은 0.01 이상, 소수 둘째 자리까지예요.'); }
@@ -109,6 +176,7 @@
       }
     }
     if (!hasRange) { return fail('범위가 없어요.'); }
+    if (f.shape) { return shapeCheck(f, fail); }
     if (!multiple(f.x0, f.dx) || !multiple(f.x1, f.dx) || !multiple(f.y0, f.dy) || !multiple(f.y1, f.dy)) { return fail('범위의 끝은 눈금 간격의 배수여야 해요.'); }
     if (f.x1 - f.x0 < f.dx * 0.99 || f.y1 - f.y0 < f.dy * 0.99) { return fail('범위가 눈금 한 칸보다 좁아요.'); }
     if (Math.round(f.x1 / f.dx) - Math.round(f.x0 / f.dx) > MAX_TICKS || Math.round(f.y1 / f.dy) - Math.round(f.y0 / f.dy) > MAX_TICKS) { return fail('눈금이 너무 많아요.'); }
@@ -123,6 +191,238 @@
     return f;
   };
 
+  // 점 r이 선분 a-b 위(끝점 포함)에 있는지. 좌표 크기에 맞춘 작은 오차만 허용(도형 그림의 길이 명령)
+  function onSeg(r, a, b) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], len2 = dx * dx + dy * dy;
+    if (len2 === 0) { return false; }
+    var cross = (r[0] - a[0]) * dy - (r[1] - a[1]) * dx, t = ((r[0] - a[0]) * dx + (r[1] - a[1]) * dy) / len2;
+    return Math.abs(cross) / Math.sqrt(len2) < 1e-6 * (1 + Math.sqrt(len2)) && t > -1e-9 && t < 1 + 1e-9;
+  }
+  // 화면 위 점 p와 선분 a-b 사이의 가장 짧은 거리
+  function segDist(p, a, b) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+    var t = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+    return Math.sqrt(Math.pow(p[0] - a[0] - t * dx, 2) + Math.pow(p[1] - a[1] - t * dy, 2));
+  }
+  // 두 선분 p-q, a-b 사이의 가장 짧은 거리(교차하면 0). 길이 0인 선분은 점으로 본다.
+  function segSegDist(p, q, a, b) {
+    function side(o, s, t) { return (s[0] - o[0]) * (t[1] - o[1]) - (s[1] - o[1]) * (t[0] - o[0]); }
+    var d1 = side(a, b, p), d2 = side(a, b, q), d3 = side(p, q, a), d4 = side(p, q, b);
+    if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) { return 0; }
+    return Math.min(segDist(p, a, b), segDist(q, a, b), segDist(a, p, q), segDist(b, p, q));
+  }
+
+  // 도형 그림의 마지막 검사: 크기, 선이 보이는지, 점 이름이 서로 다른지, 길이 글자를 붙일 변이 있는지
+  function shapeCheck(f, fail) {
+    var lay = Figure.shapeLayout(f);
+    if (lay.error) { return fail(lay.error); }
+    if (!f.items.length) { return fail('도형 그림에 그릴 것이 없어요.'); }
+    var byName = {}, i, k, it;
+    for (i = 0; i < f.items.length; i++) {
+      it = f.items[i];
+      if (it.pts && !visible(f, lay, it.pts)) { return fail('그림에서 거의 보이지 않는 선이 있어요: ' + it.type); }
+      if (it.type === '점' && it.label) {
+        if (byName.hasOwnProperty(it.label)) { return fail('점 이름이 겹쳐요: ' + it.label); }
+        byName[it.label] = [it.x, it.y];
+      }
+    }
+    function same(p, q) { return Math.abs(p[0] - q[0]) < EPS && Math.abs(p[1] - q[1]) < EPS; }
+    // 직선 이름(그림 기능 ③): 서로 달라야 하고, 평행 표시를 한 두 직선은 실제로 평행이며 같은 직선이 아니어야 한다
+    var lineBy = {};
+    for (i = 0; i < f.items.length; i++) {
+      it = f.items[i];
+      if (it.type !== '직선' || !it.label) { continue; }
+      if (lineBy.hasOwnProperty(it.label)) { return fail('직선 이름이 겹쳐요: ' + it.label); }
+      lineBy[it.label] = it;
+    }
+    if (f.parallel) {
+      var L1 = lineBy[f.parallel.names[0]], L2 = lineBy[f.parallel.names[1]];
+      if (!L1 || !L2) { return fail('평행에 쓴 이름의 직선이 없어요: ' + f.parallel.src); }
+      var e1 = [L1.through[1][0] - L1.through[0][0], L1.through[1][1] - L1.through[0][1]], e2 = [L2.through[1][0] - L2.through[0][0], L2.through[1][1] - L2.through[0][1]];
+      var n1 = Math.sqrt(e1[0] * e1[0] + e1[1] * e1[1]), n2 = Math.sqrt(e2[0] * e2[0] + e2[1] * e2[1]);
+      var sinP = Math.abs(e1[0] * e2[1] - e1[1] * e2[0]) / (n1 * n2);
+      if (sinP > Math.sin(PAR_TOL * Math.PI / 180) + 1e-12) {
+        return fail('두 직선이 평행이 아니에요(그림은 ' + (Math.round(Math.asin(Math.min(1, sinP)) * 180 / Math.PI * 10) / 10) + '° 벌어짐): ' + f.parallel.src);
+      }
+      var off = Math.abs((L2.through[0][0] - L1.through[0][0]) * e1[1] - (L2.through[0][1] - L1.through[0][1]) * e1[0]) / n1;
+      if (off < 1e-6 * (1 + n1)) { return fail('평행에 쓴 두 직선이 같은 직선이에요: ' + f.parallel.src); }
+    }
+    for (k = 0; k < f.lengths.length; k++) {
+      var g = f.lengths[k], p = byName[g.from], q = byName[g.to], found = false;
+      if (!p || !q) { return fail('길이에 쓴 점이 없어요: ' + g.src); }
+      if (same(p, q)) { return fail('길이의 두 점이 같은 자리예요: ' + g.src); }
+      // 두 점이 한 변(선분 또는 꺾은선의 한 토막) 위에 함께 있어야 한다. 변 전체이거나 변의 일부(중점까지 등)
+      for (i = 0; i < f.items.length && !found; i++) {
+        var pts = f.items[i].pts || [];
+        for (var j = 1; j < pts.length; j++) {
+          if (onSeg(p, pts[j - 1], pts[j]) && onSeg(q, pts[j - 1], pts[j])) { found = true; }
+        }
+      }
+      if (!found) { return fail('길이를 쓸 변(선분·꺾은선)이 없어요: ' + g.src); }
+      g.p = p; g.q = q;
+    }
+    // 각 표시(그림 기능 ②): 두 변이 그려져 있고, 적은 각도가 그림과 1° 안에서 맞고, 표시가 화면에서 보일 만큼 커야 한다
+    function drawn(p, q) {
+      for (var a = 0; a < f.items.length; a++) {
+        var ps = f.items[a].pts || [];
+        for (var b = 1; b < ps.length; b++) { if (onSeg(p, ps[b - 1], ps[b]) && onSeg(q, ps[b - 1], ps[b])) { return true; } }
+      }
+      return false;
+    }
+    var scale = lay.W / (f.x1 - f.x0);   // 그림 글의 1이 화면에서 몇인지(두 방향 같음)
+    for (k = 0; k < f.angles.length; k++) {
+      var ag = f.angles[k], B = byName[ag.names[0]], V = byName[ag.names[1]], C2 = byName[ag.names[2]];
+      if (!B || !V || !C2) { return fail(ag.kind + '에 쓴 점이 없어요: ' + ag.src); }
+      if (same(B, V) || same(C2, V)) { return fail(ag.kind + '의 점이 꼭짓점과 같은 자리예요: ' + ag.src); }
+      if (!drawn(V, B) || !drawn(V, C2)) { return fail(ag.kind + '의 두 변이 그려져 있지 않아요: ' + ag.src); }
+      var l1 = Math.sqrt(Math.pow(B[0] - V[0], 2) + Math.pow(B[1] - V[1], 2)), l2 = Math.sqrt(Math.pow(C2[0] - V[0], 2) + Math.pow(C2[1] - V[1], 2));
+      var cosT = ((B[0] - V[0]) * (C2[0] - V[0]) + (B[1] - V[1]) * (C2[1] - V[1])) / (l1 * l2);
+      var deg = Math.acos(Math.max(-1, Math.min(1, cosT))) * 180 / Math.PI;
+      if (deg < 5 - 1e-9 || deg > 175 + 1e-9) { return fail('각이 너무 작거나 거의 펴져 있어요(5°~175°): ' + ag.src); }
+      if (ag.kind === '직각' && Math.abs(deg - 90) > ANGLE_TOL + 1e-9) { return fail('직각이 아니에요(그림은 ' + (Math.round(deg * 10) / 10) + '°): ' + ag.src); }
+      // 수와 °로 된 글자는 소수 자릿수와 관계없이 그림의 각과 견준다. 수와 . 과 ° 만으로 된 이상한 글자는 거절(코드리뷰 20261207_09 ①)
+      var dm = /^(\d+(?:\.\d+)?)°$/.exec(ag.text);
+      if (!dm && /^[\d.]+°$/.test(ag.text)) { return fail('각도 글자가 이상해요: ' + ag.src); }
+      if (dm && Math.abs(Number(dm[1]) - deg) > ANGLE_TOL + 1e-9) { return fail('각도가 그림과 달라요(그림은 ' + (Math.round(deg * 10) / 10) + '°): ' + ag.src); }
+      // 화면 크기: 짧은 변의 화면 길이에 맞춰 호 반지름을 정한다. 작은 각은 호를 키운다.
+      ag.shortS = Math.min(l1, l2) * scale;
+      if (ag.kind === '직각') {
+        ag.s = Math.min(MARK_SQ, 0.35 * ag.shortS);
+        if (ag.s < MIN_SQ - 1e-9) { return fail('직각을 표시하기에 변이 너무 짧아요: ' + ag.src); }
+      } else {
+        ag.r = Math.min(deg >= 40 ? ARC_R : Math.min(50, ARC_R * 40 / deg), 0.6 * ag.shortS);
+      }
+      ag.V = V; ag.B = B; ag.C = C2; ag.deg = deg;
+      // 각의 안쪽을 방향(라디안)의 구간 [시작, 시작+크기]로(같은 꼭짓점의 표시가 포개지는지 볼 때 쓴다)
+      var a1 = Math.atan2(B[1] - V[1], B[0] - V[0]), a2 = Math.atan2(C2[1] - V[1], C2[0] - V[0]);
+      var sw = Math.atan2(Math.sin(a2 - a1), Math.cos(a2 - a1));
+      ag.span = sw >= 0 ? [a1, sw] : [a2, -sw];
+    }
+    // 같은각: 줄 수가 같은 표시는 실제로 같은 크기여야 한다(아이에게 틀린 조건을 주지 않게, 코드리뷰 20261207_09 ②)
+    for (k = 1; k <= 3; k++) {
+      var lo = null, hi = null;
+      for (i = 0; i < f.angles.length; i++) {
+        var gk = f.angles[i];
+        if (gk.kind !== '같은각' || gk.n !== k) { continue; }
+        if (!lo || gk.deg < lo.deg) { lo = gk; }
+        if (!hi || gk.deg > hi.deg) { hi = gk; }
+      }
+      if (lo && hi.deg - lo.deg > ANGLE_TOL + 1e-9) {
+        return fail('같은각 ' + k + '줄 표시의 각 크기가 달라요(' + (Math.round(lo.deg * 10) / 10) + '°, ' + (Math.round(hi.deg * 10) / 10) + '°): ' + lo.src + ' /' + hi.src);
+      }
+    }
+    // 같은 꼭짓점에서 안쪽이 포개지는 표시: 직각 네모를 가장 안쪽에, 호는 작은 각부터 바깥으로 반지름을 늘려 서로 떨어지게 한다.
+    // 글자가 있는 각의 바깥 호는 그 글자가 들어갈 만큼 더 떨어뜨린다(코드리뷰 20261207_09 ③). 자리가 모자라면 오류.
+    // 각 글자 상자가 이등분선 방향으로 차지하는 깊이(호에서 4 떨어져 시작). 위아래가 뒤집혀도 절댓값은 같다.
+    function textDepth(g) {
+      var mid = g.span[0] + g.span[1] / 2, bx = Math.abs(Math.cos(mid)), by = Math.abs(Math.sin(mid));
+      return 4 + 2 * (bx * textWidth(g.text, 15) / 2 + by * 9);
+    }
+    function overlapSpan(p, q) {
+      var d = ((q[0] - p[0]) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+      return d < p[1] - 1e-6 || 2 * Math.PI - d < q[1] - 1e-6;
+    }
+    var order = f.angles.slice().sort(function (p, q) {
+      if ((p.kind === '직각') !== (q.kind === '직각')) { return p.kind === '직각' ? -1 : 1; }
+      return p.deg - q.deg;
+    });
+    for (i = 0; i < order.length; i++) {
+      var me = order[i], need = 0;
+      for (k = 0; k < i; k++) {
+        var o = order[k];
+        if (!same(o.V, me.V) || !overlapSpan(o.span, me.span)) { continue; }
+        if (Math.abs(o.deg - me.deg) < 1e-6 && Math.abs(o.span[0] - me.span[0]) < 1e-6) { return fail('같은 각에 표시를 두 번 했어요: ' + o.src + ' /' + me.src); }
+        if (me.kind === '직각') { return fail('직각 표시가 다른 표시와 포개져요: ' + o.src + ' /' + me.src); }
+        need = Math.max(need, o.outer + (o.text ? textDepth(o) + ARC_SEP_TEXT : ARC_SEP));
+      }
+      if (me.kind === '직각') { me.outer = me.s * Math.SQRT2; continue; }
+      me.need = need;
+      me.r = Math.max(me.r, need);
+      me.outer = me.r + ARC_GAP * (me.n - 1);
+      if (me.r < MIN_ARC_R - 1e-9 || me.r * me.deg * Math.PI / 180 < MIN_ARC_LEN - 1e-9 || me.outer > 0.9 * me.shortS + 1e-9) {
+        return fail(need ? '같은 꼭짓점의 각 표시를 구별해 그릴 자리가 없어요: ' + me.src : '각을 표시하기에 변이 너무 짧거나 각이 너무 작아요: ' + me.src);
+      }
+    }
+    // 서로 다른 꼭짓점의 표시(호·직각 네모)끼리 닿거나 교차하면 둘 다 1씩 줄인다. 하한까지 줄여도 닿으면 오류(코드리뷰 20261207_11 B).
+    // 표시가 닿지 않는 그림은 크기가 그대로다. 같은 꼭짓점의 바깥 호는 안쪽 표시와의 간격(need)보다 작게 줄이지 않는다.
+    function markLines(g) {
+      var Vs = [g.V[0] * scale, g.V[1] * scale], ls = [], a0 = g.span[0], sw = g.span[1], ring, q;
+      if (g.kind === '직각') {
+        var e1 = [Math.cos(a0), Math.sin(a0)], e2 = [Math.cos(a0 + sw), Math.sin(a0 + sw)];
+        return [[[Vs[0] + e1[0] * g.s, Vs[1] + e1[1] * g.s], [Vs[0] + (e1[0] + e2[0]) * g.s, Vs[1] + (e1[1] + e2[1]) * g.s], [Vs[0] + e2[0] * g.s, Vs[1] + e2[1] * g.s]]];
+      }
+      var steps = Math.max(6, Math.ceil(sw * 180 / Math.PI / 3));
+      for (ring = 0; ring < g.n; ring++) {
+        var rr = g.r + ARC_GAP * ring, arc = [];
+        for (q = 0; q <= steps; q++) { arc.push([Vs[0] + rr * Math.cos(a0 + sw * q / steps), Vs[1] + rr * Math.sin(a0 + sw * q / steps)]); }
+        ls.push(arc);
+      }
+      return ls;
+    }
+    function marksTouch(g, h) {
+      var A1 = markLines(g), A2 = markLines(h), x, y, m, n;
+      for (x = 0; x < A1.length; x++) {
+        for (y = 0; y < A2.length; y++) {
+          for (m = 1; m < A1[x].length; m++) {
+            for (n = 1; n < A2[y].length; n++) { if (segSegDist(A1[x][m - 1], A1[x][m], A2[y][n - 1], A2[y][n]) < MARK_APART) { return true; } }
+          }
+        }
+      }
+      return false;
+    }
+    function shrink(g) {
+      if (g.kind === '직각') {
+        if (g.s <= MIN_SQ + 1e-9) { return false; }
+        g.s = Math.max(MIN_SQ, g.s - 1); g.outer = g.s * Math.SQRT2; return true;
+      }
+      var lo = Math.max(MIN_ARC_R, MIN_ARC_LEN / (g.deg * Math.PI / 180), g.need || 0);
+      if (g.r <= lo + 1e-9) { return false; }
+      g.r = Math.max(lo, g.r - 1); g.outer = g.r + ARC_GAP * (g.n - 1); return true;
+    }
+    // 꼭짓점을 지나지 않는 선(맞은편 변, 다른 직선 등)에 표시가 닿거나 그 선을 넘으면 그 표시를 줄인다(그림 기능 ③ 때 함께 고침:
+    // 낮고 넓은 삼각형의 큰 꼭짓각 호가 밑변을 뚫고 나오던 것, Codex 검수 20261208_01). 줄여도 닿으면 오류.
+    var segs = [];
+    for (i = 0; i < f.items.length; i++) {
+      var ps2 = f.items[i].pts || [];
+      for (k = 1; k < ps2.length; k++) { segs.push([ps2[k - 1], ps2[k]]); }
+    }
+    function lineTouch(g) {
+      var A1 = markLines(g), x, m, q;
+      for (q = 0; q < segs.length; q++) {
+        if (onSeg(g.V, segs[q][0], segs[q][1])) { continue; }
+        var a = [segs[q][0][0] * scale, segs[q][0][1] * scale], b = [segs[q][1][0] * scale, segs[q][1][1] * scale];
+        for (x = 0; x < A1.length; x++) {
+          for (m = 1; m < A1[x].length; m++) { if (segSegDist(A1[x][m - 1], A1[x][m], a, b) < LINE_APART) { return true; } }
+        }
+      }
+      return false;
+    }
+    for (var round = 0; round < 500; round++) {
+      var hit = null;
+      for (i = 0; i < f.angles.length && !hit; i++) {
+        if (lineTouch(f.angles[i])) { hit = [f.angles[i]]; break; }
+        for (k = i + 1; k < f.angles.length && !hit; k++) {
+          if (!same(f.angles[i].V, f.angles[k].V) && marksTouch(f.angles[i], f.angles[k])) { hit = [f.angles[i], f.angles[k]]; }
+        }
+      }
+      if (!hit) { break; }
+      if (hit.length === 1) {
+        if (!shrink(hit[0]) || round === 499) { return fail('각 표시가 맞은편 변이나 다른 선에 닿지 않게 그릴 자리가 없어요: ' + hit[0].src); }
+        continue;
+      }
+      var s1 = shrink(hit[0]), s2 = shrink(hit[1]);
+      if ((!s1 && !s2) || round === 499) { return fail('다른 꼭짓점의 각 표시끼리 닿지 않게 그릴 자리가 없어요: ' + hit[0].src + ' /' + hit[1].src); }
+    }
+    return f;
+  }
+
+  // 도형 그림의 그리기 크기: 두 방향 배율이 같고, 가로 300·세로 340 안.
+  // 눈금을 읽을 일이 없어 납작한 범위(선분 하나 등)도 받는다. 대신 선은 화면에서 15 이상 보여야 한다(visible).
+  Figure.shapeLayout = function (f) {
+    var xr = f.x1 - f.x0, yr = f.y1 - f.y0, unit = Math.min(300 / xr, 340 / yr);
+    return { error: '', W: unit * xr, H: unit * yr };
+  };
+
   // 선 위에서 가장 멀리 떨어진 두 점의 화면 거리가 MIN_LEN 이상인지. 왕복한 거리는 더하지 않고, 정확히 MIN_LEN이면 보이는 것으로 본다(코드리뷰 29)
   function visible(f, lay, pts) {
     var far = 0;
@@ -133,6 +433,14 @@
       }
     }
     return far >= MIN_LEN - 1e-6;
+  }
+
+  // 두 점 p, q를 지나는 직선을 범위(틀) 안으로 자른 두 끝점. p, q가 범위 안이므로 늘 있다(그림 기능 ③)
+  function clipThrough(f, p, q) {
+    var dx = q[0] - p[0], dy = q[1] - p[1], lo = -Infinity, hi = Infinity;
+    if (dx !== 0) { lo = Math.max(lo, Math.min((f.x0 - p[0]) / dx, (f.x1 - p[0]) / dx)); hi = Math.min(hi, Math.max((f.x0 - p[0]) / dx, (f.x1 - p[0]) / dx)); }
+    if (dy !== 0) { lo = Math.max(lo, Math.min((f.y0 - p[1]) / dy, (f.y1 - p[1]) / dy)); hi = Math.min(hi, Math.max((f.y0 - p[1]) / dy, (f.y1 - p[1]) / dy)); }
+    return [[p[0] + lo * dx, p[1] + lo * dy], [p[0] + hi * dx, p[1] + hi * dy]];
   }
 
   // y = ax + b 를 범위 안으로 자른 두 끝점. 없으면 null
@@ -233,6 +541,7 @@
   Figure.build = function (text) {
     var f = Figure.parse(text);
     if (f.error) { return { svg: '', error: f.error, overlaps: 0 }; }
+    if (f.shape) { return buildShape(f); }
     var lay = Figure.layout(f);
     var W = lay.W, H = lay.H;
     var xr = f.x1 - f.x0, yr = f.y1 - f.y0;
@@ -432,6 +741,271 @@
     for (i = 0; i < groupsOf.length; i++) { lineLabel(i); }
     return { svg: s + '</svg>', error: '', overlaps: overlaps };
   };
+
+  // 선분 a-b 가 상자 [x0,y0,x1,y1]을 지나는지(Liang-Barsky). 도형 그림에서 쓴다(좌표평면 그림은 build 안의 같은 함수를 쓴다).
+  function segCrossesBox(a, b, x0, y0, x1, y1) {
+    var dx = b[0] - a[0], dy = b[1] - a[1], t0 = 0, t1 = 1;
+    var p = [-dx, dx, -dy, dy], q = [a[0] - x0, x1 - a[0], a[1] - y0, y1 - a[1]];
+    for (var e = 0; e < 4; e++) {
+      if (p[e] === 0) { if (q[e] < 0) { return false; } }
+      else if (p[e] < 0) { t0 = Math.max(t0, q[e] / p[e]); }
+      else { t1 = Math.min(t1, q[e] / p[e]); }
+    }
+    return t0 <= t1;
+  }
+
+  function unit2(v) { var n = Math.sqrt(v[0] * v[0] + v[1] * v[1]); return n > 1e-9 ? [v[0] / n, v[1] / n] : [0, -1]; }
+
+  // 축 없는 평면 도형(그림 기능 ①). f는 parse를 마친 도형 그림
+  function buildShape(f) {
+    var lay = Figure.shapeLayout(f);
+    var W = lay.W, H = lay.H, M = 40;   // 여백: 꼭짓점 이름과 길이 글자가 들어갈 자리
+    var vw = W + 2 * M, vh = H + 2 * M;
+    var xr = f.x1 - f.x0, yr = f.y1 - f.y0;
+    var overlaps = 0, placed = [], dots = [], dotAt = [], paths = [], pathHalf = [], pieces = [], i, k, it;
+    function px(x) { return M + (x - f.x0) / xr * W; }
+    function py(y) { return M + (f.y1 - y) / yr * H; }
+    var s = '<svg class="figure" role="img" aria-label="문제 그림" viewBox="0 0 ' + r1(vw) + ' ' + r1(vh) + '" preserveAspectRatio="xMidYMid meet">';
+    // 선(모두 한 색), 그다음 점
+    var sumX = 0, sumY = 0, cnt = 0;
+    for (i = 0; i < f.items.length; i++) {
+      it = f.items[i];
+      if (!it.pts) { continue; }
+      var sp = [], d = [];
+      for (k = 0; k < it.pts.length; k++) {
+        sp.push([px(it.pts[k][0]), py(it.pts[k][1])]);
+        d.push(r1(sp[k][0]) + ',' + r1(sp[k][1]));
+        sumX += sp[k][0]; sumY += sp[k][1]; cnt++;
+        if (k) { pieces.push({ a: sp[k - 1], b: sp[k], da: it.pts[k - 1], db: it.pts[k], it: it }); }   // 변 한 토막(화면 좌표와 그림 글의 좌표)
+      }
+      it.pathAt = paths.length;
+      paths.push(sp); pathHalf.push(1.3);   // 선 굵기 2.6의 절반(style.css .fg-line)
+      s += '<polyline class="fg-line fg-shape" points="' + d.join(' ') + '"/>';
+    }
+    for (i = 0; i < f.items.length; i++) {
+      it = f.items[i];
+      if (it.type !== '점') { continue; }
+      var cx = px(it.x), cy = py(it.y);
+      dots.push([cx - 4, cy - 4, cx + 4, cy + 4]);
+      dotAt.push([cx, cy]);
+      sumX += cx; sumY += cy; cnt++;
+      s += '<circle class="fg-sdot" cx="' + r1(cx) + '" cy="' + r1(cy) + '" r="3"/>';
+    }
+    var C = [sumX / cnt, sumY / cnt];   // 그림의 가운데. 이름과 길이 글자는 여기서 먼 쪽(도형 바깥)부터 자리를 찾는다
+    // 각 표시(그림 기능 ②): 호와 직각 네모는 꺾은선으로 그린다(SVG 호 명령의 방향 깃발을 쓰지 않음). 글자가 피하도록 paths에도 넣는다.
+    var marks = [];
+    for (i = 0; i < f.angles.length; i++) {
+      var ag = f.angles[i], V = [px(ag.V[0]), py(ag.V[1])];
+      var u1 = unit2([px(ag.B[0]) - V[0], py(ag.B[1]) - V[1]]), u2 = unit2([px(ag.C[0]) - V[0], py(ag.C[1]) - V[1]]);
+      var mk = { ag: ag, V: V, u1: u1, u2: u2, r: ag.r || ag.s, first: paths.length };   // first~last: 이 표시의 호가 든 paths 번호
+      if (ag.kind === '직각') {
+        var sq = [[V[0] + u1[0] * ag.s, V[1] + u1[1] * ag.s], [V[0] + (u1[0] + u2[0]) * ag.s, V[1] + (u1[1] + u2[1]) * ag.s], [V[0] + u2[0] * ag.s, V[1] + u2[1] * ag.s]];
+        paths.push(sq); pathHalf.push(0.8);   // 호·네모 굵기 1.6의 절반(style.css .fg-arc)
+        s +='<polyline class="fg-arc" points="' + sq.map(function (p) { return r1(p[0]) + ',' + r1(p[1]); }).join(' ') + '"/>';
+      } else {
+        var a0 = Math.atan2(u1[1], u1[0]), sweep = Math.atan2(u1[0] * u2[1] - u1[1] * u2[0], u1[0] * u2[0] + u1[1] * u2[1]);
+        var steps = Math.max(6, Math.ceil(Math.abs(sweep) * 180 / Math.PI / 3));
+        for (var ring = 0; ring < ag.n; ring++) {
+          var rr = ag.r + ARC_GAP * ring, arc = [];
+          for (k = 0; k <= steps; k++) { var t = a0 + sweep * k / steps; arc.push([V[0] + rr * Math.cos(t), V[1] + rr * Math.sin(t)]); }
+          paths.push(arc); pathHalf.push(0.8);
+          s +='<polyline class="fg-arc" points="' + arc.map(function (p) { return r1(p[0]) + ',' + r1(p[1]); }).join(' ') + '"/>';
+        }
+        mk.r = ag.r + ARC_GAP * (ag.n - 1);
+      }
+      mk.last = paths.length;
+      marks.push(mk);
+    }
+    // 평행 화살표(그림 기능 ③): 두 직선에 같은 방향의 > 를 그린다. 직선 가운데부터 다른 선·호·점에서 떨어진 자리를 찾고, 없으면 겹침으로 센다.
+    if (f.parallel) {
+      var e0 = null;
+      for (i = 0; i < f.items.length; i++) {
+        it = f.items[i];
+        if (it.type !== '직선' || (it.label !== f.parallel.names[0] && it.label !== f.parallel.names[1])) { continue; }
+        var LA = [px(it.pts[0][0]), py(it.pts[0][1])], LB = [px(it.pts[1][0]), py(it.pts[1][1])], le = unit([LB[0] - LA[0], LB[1] - LA[1]]);
+        if (!e0) { e0 = le; } else if (le[0] * e0[0] + le[1] * e0[1] < 0) { le = [-le[0], -le[1]]; }
+        // 가운데가 막히면 양 끝 쪽(10%·90%)까지 찾는다. 화살표 전체가 직선 위에 들어가는 자리만(Codex 검수 20261208_02)
+        var ln = [-le[1], le[0]], ts = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9], chev = null, first = null, LL = dist(LA, LB);
+        // 그래도 막히면 가운데에서 양 끝 쪽으로 2씩 옮겨 가며 촘촘히 찾는다(Codex 검수 20261208_03)
+        for (var step = 2; step < LL / 2; step += 2) { ts.push(0.5 - step / LL, 0.5 + step / LL); }
+        for (k = 0; k < ts.length && !chev; k++) {
+          if (Math.min(ts[k], 1 - ts[k]) * LL < CHEV + 2) { continue; }
+          var P0 = [LA[0] + (LB[0] - LA[0]) * ts[k], LA[1] + (LB[1] - LA[1]) * ts[k]];
+          var cv = [[P0[0] - le[0] * CHEV + ln[0] * CHEV, P0[1] - le[1] * CHEV + ln[1] * CHEV], [P0[0] + le[0] * CHEV, P0[1] + le[1] * CHEV], [P0[0] - le[0] * CHEV - ln[0] * CHEV, P0[1] - le[1] * CHEV - ln[1] * CHEV]];
+          if (!first) { first = cv; }
+          if (chevFree(cv, it.pathAt)) { chev = cv; }
+        }
+        if (!chev) { overlaps++; chev = first; }
+        paths.push(chev); pathHalf.push(1);
+        s += '<polyline class="fg-par" points="' + chev.map(function (p) { return r1(p[0]) + ',' + r1(p[1]); }).join(' ') + '"/>';
+      }
+    }
+    function chevFree(cv, own) {
+      var j, m, c;
+      for (j = 0; j < paths.length; j++) {
+        if (j === own) { continue; }
+        for (m = 1; m < paths[j].length; m++) {
+          for (c = 1; c < cv.length; c++) { if (segSegDist(cv[c - 1], cv[c], paths[j][m - 1], paths[j][m]) < CHEV_APART + pathHalf[j]) { return false; } }
+        }
+      }
+      for (j = 0; j < dotAt.length; j++) {
+        for (c = 1; c < cv.length; c++) { if (segDist(dotAt[j], cv[c - 1], cv[c]) < CHEV_APART + 3) { return false; } }
+      }
+      return true;
+    }
+    // 글자 상자가 그림 안이고, 다른 글자·점·선에 닿지 않는지
+    function free(box) {
+      if (box[0] < 2 || box[1] < 2 || box[2] > vw - 2 || box[3] > vh - 2) { return false; }
+      var q, j, m;
+      for (j = 0; j < placed.length; j++) {
+        q = placed[j];
+        if (box[0] < q[2] + 4 && box[2] > q[0] - 4 && box[1] < q[3] + 2 && box[3] > q[1] - 2) { return false; }
+      }
+      for (j = 0; j < dots.length; j++) {
+        q = dots[j];
+        if (box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]) { return false; }
+      }
+      for (j = 0; j < paths.length; j++) {
+        for (m = 1; m < paths[j].length; m++) {
+          if (segCrossesBox(paths[j][m - 1], paths[j][m], box[0] - 2, box[1] - 2, box[2] + 2, box[3] + 2)) { return false; }
+        }
+      }
+      return true;
+    }
+    // 후보 가운데점 목록에서 처음으로 비어 있고, mine(가운데점)이 참인(자기 점·변이 가장 가까운) 자리에 쓴다.
+    // 없으면 겹침으로 세고 첫 자리(그림 안으로 당김)에 쓴다.
+    function put(centers, t, size, cls, mine) {
+      var w = textWidth(t, size), hh = (size + 3) / 2, c, box = null;
+      for (c = 0; c < centers.length; c++) {
+        var b = [centers[c][0] - w / 2, centers[c][1] - hh, centers[c][0] + w / 2, centers[c][1] + hh];
+        if (free(b) && mine(centers[c])) { box = b; break; }
+      }
+      if (!box) {
+        overlaps++;
+        var x = Math.max(2, Math.min(centers[0][0] - w / 2, vw - w - 2)), y = Math.max(2, Math.min(centers[0][1] - hh, vh - 2 * hh - 2));
+        box = [x, y, x + w, y + 2 * hh];
+      }
+      placed.push(box);
+      s += textAt(box[0], box[3] - 3, t, cls);
+    }
+    function textAt(x, y, t, cls) {
+      return '<text class="' + cls + '" x="' + r1(x) + '" y="' + r1(y) + '" text-anchor="start">' + esc(t) + '</text>';
+    }
+    // 방향 u(길이 1)로 글자 상자가 기준점에서 gap만큼 떨어지게 하는 가운데점
+    function away(P, u, gap, w, hh) {
+      var dist = gap + Math.abs(u[0]) * w / 2 + Math.abs(u[1]) * hh;
+      return [P[0] + u[0] * dist, P[1] + u[1] * dist];
+    }
+    function unit(v) { var n = Math.sqrt(v[0] * v[0] + v[1] * v[1]); return n > 1e-9 ? [v[0] / n, v[1] / n] : [0, -1]; }
+    var CLEAR = 3;   // 자기 점·변이 다른 점·변보다 이만큼 이상 가까워야 어느 것의 글자인지 분명하다(코드리뷰 20261207_07)
+    function dist(p, q) { return Math.sqrt(Math.pow(p[0] - q[0], 2) + Math.pow(p[1] - q[1], 2)); }
+    // 점 이름: 여덟 방향 가운데 그림 가운데에서 먼 쪽부터. 글자 가운데에서 가장 가까운 점이 자기 점이어야 한다.
+    function nearestDot(P) {
+      return function (c) {
+        var own = dist(c, P);
+        for (var q = 0; q < dotAt.length; q++) {
+          if (dist(dotAt[q], P) > 1e-6 && dist(c, dotAt[q]) < own + CLEAR) { return false; }
+        }
+        return true;
+      };
+    }
+    for (i = 0; i < f.items.length; i++) {
+      it = f.items[i];
+      if (it.type !== '점' || !it.label) { continue; }
+      var P = [px(it.x), py(it.y)], out = unit([P[0] - C[0], P[1] - C[1]]), dirs = [];
+      for (k = 0; k < 8; k++) { dirs.push([Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]); }
+      dirs.sort(function (a, b) { return (b[0] * out[0] + b[1] * out[1]) - (a[0] * out[0] + a[1] * out[1]); });
+      var lw = textWidth(it.label, 17), cands = [];
+      for (k = 0; k < dirs.length; k++) { cands.push(away(P, dirs[k], 6, lw, 10)); }
+      for (k = 0; k < dirs.length; k++) { cands.push(away(P, dirs[k], 14, lw, 10)); }
+      put(cands, it.label, 17, 'fg-lab', nearestDot(P));
+    }
+    // 직선 이름(l, n, 그림 기능 ③): 직선 끝 가까이(오른쪽 끝부터), 직선의 양옆. 글자 가운데에서 가장 가까운 선이 자기 직선이어야 한다.
+    for (i = 0; i < f.items.length; i++) {
+      it = f.items[i];
+      if (it.type !== '직선' || !it.label) { continue; }
+      var NA = [px(it.pts[0][0]), py(it.pts[0][1])], NB = [px(it.pts[1][0]), py(it.pts[1][1])];
+      if (NA[0] > NB[0] || (NA[0] === NB[0] && NA[1] < NB[1])) { var tmp = NA; NA = NB; NB = tmp; }   // NB가 오른쪽(세로면 위) 끝
+      var ne = unit([NB[0] - NA[0], NB[1] - NA[1]]), nn = [-ne[1], ne[0]], nw = textWidth(it.label, 17), nc = [], ends = [[NB, -1], [NA, 1]];
+      for (k = 0; k < ends.length; k++) { nc.push(away(ends[k][0], [-ends[k][1] * ne[0], -ends[k][1] * ne[1]], 5, nw, 10)); }   // 먼저 직선이 끝나는 곳 바로 바깥
+      for (k = 0; k < ends.length; k++) {
+        for (var dd = 14; dd <= 44; dd += 15) {
+          var nb = [ends[k][0][0] + ends[k][1] * ne[0] * dd, ends[k][0][1] + ends[k][1] * ne[1] * dd];
+          nc.push(away(nb, nn, 5, nw, 10));
+          nc.push(away(nb, [-nn[0], -nn[1]], 5, nw, 10));
+        }
+      }
+      put(nc, it.label, 17, 'fg-lab fg-var', nearestLine(it, NA, NB));
+    }
+    function nearestLine(L, A, B) {
+      return function (c) {
+        var own = segDist(c, A, B);
+        for (var q = 0; q < pieces.length; q++) {
+          if (pieces[q].it !== L && segDist(c, pieces[q].a, pieces[q].b) < own + CLEAR) { return false; }
+        }
+        return true;
+      };
+    }
+    // 각 글자: 호 바깥, 이등분선 위에서 가까운 곳부터. 후보가 모두 이등분선 위라 글자 가운데는 늘 각의 안쪽이고,
+    // 글자 상자가 두 변에 걸치면 free()가 거절한다. 글자 상자는 꼭짓점에서 이등분선 방향으로 호 반지름+4 바깥에 있어 자기 호에 닿지 않는다.
+    // 자기 호에서 글자까지 가는 길에 다른 선·호가 있으면 다른 각의 글자로 읽히므로 그 자리는 쓰지 않는다(코드리뷰 20261207_09 ④).
+    // 다른 선·호가 길과 만나거나(같은 직선 위 포함, 코드리뷰 20261207_10), 길에서 그 선 굵기의 절반+1보다 가까우면
+    // 길을 덮어 보이므로 막는다(코드리뷰 20261207_11 A: 이등분선 가까이 놓인 짧은 보조선).
+    function clearWalk(mk, S) {
+      return function (c) {
+        for (var j = 0; j < paths.length; j++) {
+          if (j >= mk.first && j < mk.last) { continue; }
+          for (var m = 1; m < paths[j].length; m++) {
+            var a = paths[j][m - 1], b = paths[j][m];
+            if (segSegDist(S, c, a, b) < pathHalf[j] + WALK_CLEAR) { return false; }
+          }
+        }
+        return true;
+      };
+    }
+    for (i = 0; i < marks.length; i++) {
+      var mk2 = marks[i];
+      if (mk2.ag.kind !== '각') { continue; }
+      var bis = unit2([mk2.u1[0] + mk2.u2[0], mk2.u1[1] + mk2.u2[1]]), aw = textWidth(mk2.ag.text, 15), ac = [];
+      // 작은 각은 안쪽이 좁아 멀리 가야 글자가 들어간다. 글자 가운데가 짧은 변의 화면 길이를 넘지 않는 곳까지 6씩 늘려 본다(최대 60곳).
+      var reach = Math.min(dist(mk2.V, [px(mk2.ag.B[0]), py(mk2.ag.B[1])]), dist(mk2.V, [px(mk2.ag.C[0]), py(mk2.ag.C[1])]));
+      for (k = 0; k < 60; k++) {
+        var cand = away(mk2.V, bis, mk2.r + 4 + 6 * k, aw, 9);
+        if (dist(mk2.V, cand) > reach) { break; }
+        ac.push(cand);
+      }
+      var ok = clearWalk(mk2, [mk2.V[0] + bis[0] * mk2.ag.r, mk2.V[1] + bis[1] * mk2.ag.r]);
+      if (!ac.length) { ac.push(away(mk2.V, bis, mk2.r + 4, aw, 9)); ok = function () { return false; }; }   // 짧은 변 안에 글자 자리가 없음: put이 겹침으로 센다
+      put(ac, mk2.ag.text, 15, /^[abclnxy]°?$/.test(mk2.ag.text) ? 'fg-ang fg-var' : 'fg-ang', ok);
+    }
+    // 길이 글자: 글자 가운데에서 가장 가까운 선이 자기 구간이어야 한다. 그 구간을 품은 원래 변(중점까지의 길이 등)은 견주지 않는다.
+    function nearestPiece(A, B, g) {
+      return function (c) {
+        var own = segDist(c, A, B);
+        for (var q = 0; q < pieces.length; q++) {
+          var pc = pieces[q];
+          if (onSeg(g.p, pc.da, pc.db) && onSeg(g.q, pc.da, pc.db)) { continue; }
+          if (segDist(c, pc.a, pc.b) < own + CLEAR) { return false; }
+        }
+        return true;
+      };
+    }
+    // 변 길이 글자: 변 가운데에서 바깥쪽(그림 가운데의 반대쪽)부터, 다음은 변을 따라 조금 옮긴 자리, 마지막은 안쪽
+    for (i = 0; i < f.lengths.length; i++) {
+      var g = f.lengths[i], A = [px(g.p[0]), py(g.p[1])], B = [px(g.q[0]), py(g.q[1])];
+      var mid = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], e = unit([B[0] - A[0], B[1] - A[1]]), n = [-e[1], e[0]];
+      if (n[0] * (mid[0] - C[0]) + n[1] * (mid[1] - C[1]) < 0) { n = [-n[0], -n[1]]; }
+      var tw = textWidth(g.text, 15), lc = [], sides = [n, [-n[0], -n[1]]], shifts = [0, 0.2, -0.2], half = Math.sqrt(Math.pow(B[0] - A[0], 2) + Math.pow(B[1] - A[1], 2)) / 2;
+      for (var sd = 0; sd < 2; sd++) {
+        for (k = 0; k < shifts.length; k++) {
+          var base = [mid[0] + e[0] * shifts[k] * half * 2, mid[1] + e[1] * shifts[k] * half * 2];
+          lc.push(away(base, sides[sd], 5, tw, 9));
+        }
+      }
+      put(lc, g.text, 15, 'fg-len', nearestPiece(A, B, g));
+    }
+    return { svg: s + '</svg>', error: '', overlaps: overlaps };
+  }
 
   // 그림 글 → SVG 글자. 잘못된 글이면 ''
   Figure.svg = function (text) { return Figure.build(text).svg; };

@@ -159,3 +159,11 @@ sup.var { font-size: .7em; padding-right: 0; }
 .fg-line { fill: none; stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
 .fg-c0 { stroke: #2f6fb3; } .fg-c1 { stroke: #c0392b; } .fg-c2 { stroke: #1e7d46; } .fg-c3 { stroke: #7a4bb0; }
 .fg-t0 { fill: #2f6fb3; } .fg-t1 { fill: #c0392b; } .fg-t2 { fill: #1e7d46; } .fg-t3 { fill: #7a4bb0; }
+/* 축 없는 평면 도형(그림 기능 ①, 12/7): 선은 한 색, 꼭짓점은 작은 점, 변 길이 글자 */
+.fg-shape { stroke: #2f6fb3; }
+.fg-sdot { fill: #2b3643; }
+.fg-len { font-size: 15px; fill: #3d4b5a; stroke: #fff; stroke-width: 3px; paint-order: stroke; }
+/* 각 표시(그림 기능 ②, 12/7): 호·직각 네모, 각 글자 */
+.fg-arc { fill: none; stroke: #c0392b; stroke-width: 1.6; stroke-linejoin: round; }
+.fg-par { fill: none; stroke: #2f6fb3; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.fg-ang { font-size: 15px; font-weight: 600; fill: #c0392b; stroke: #fff; stroke-width: 3px; paint-order: stroke; }
