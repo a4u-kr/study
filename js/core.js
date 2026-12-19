@@ -66,12 +66,14 @@
    *   't' 보통 글: 빼기 '-'는 '−'(U+2212)로 바꾼다
    *   'v' 문자(기울임): x, y, a, b, c, n 과 그 곱(ax, xy …), 자연수 N
    *   's' 위첨자 문자(기울임): 2ᵃ의 ᵃ → 'a'
+   *   sin, cos, tan 은 똑바로('t'). 이 세 낱말만, 띄어 쓴 것만(sinA 처럼 붙이면 'u') (12/19 대표님 "추천대로 추가")
    *   'u' 아직 정하지 않은 영문(똑바로). 시험이 데이터에 없음을 확인한다 → 새 출제 때 여기서 정한다
    * 똑바로 두는 것: 단위(m, cm, km, L …), 점·도형 이름(A, B, ABC …)
    */
   var MATH_VARS = /^[abclnxy]+$/;
   var MATH_UNITS = ['mL', 'kg', 'cm', 'km', 'm', 'L', 'g']; // 긴 것 먼저(xcm 은 x + cm)
   var MATH_SUP = { 'ᵃ': 'a', 'ᵇ': 'b', 'ᶜ': 'c' };
+  var MATH_FUNCS = /^(?:sin|cos|tan)$/; // 삼각비 기호(12/19): 똑바로
   function isUnit(w) {
     for (var k = 0; k < MATH_UNITS.length; k++) { if (MATH_UNITS[k] === w) { return true; } }
     return false;
@@ -90,6 +92,7 @@
       last = m.index + w.length;
       if (MATH_SUP[w]) { put('s', MATH_SUP[w]); continue; }
       if (isUnit(w)) { put('t', w); continue; }
+      if (MATH_FUNCS.test(w)) { put('t', w); continue; }
       if (MATH_VARS.test(w) || w === 'N') { put('v', w); continue; }
       if (/^[A-Z]+$/.test(w)) { put('t', w); continue; }   // 점·도형 이름
       u = '';
